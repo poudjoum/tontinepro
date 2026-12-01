@@ -6,6 +6,7 @@ import com.tontinepro.tontinepro_backend.api.session.dto.RapportFinSessionRespon
 import com.tontinepro.tontinepro_backend.api.session.dto.RapportTourResponse;
 import com.tontinepro.tontinepro_backend.domain.membre.Membre;
 import com.tontinepro.tontinepro_backend.domain.membre.MembreRepository;
+import com.tontinepro.tontinepro_backend.infrastructure.notification.EmailLayout;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -28,14 +29,17 @@ public class RapportEmailService {
     private final RapportTourPdfBuilder pdfBuilder;
     private final RapportFinSessionPdfBuilder finSessionPdfBuilder;
     private final JavaMailSender mailSender;
+    private final EmailLayout layout;
 
     public RapportEmailService(MembreRepository membreRepository, RapportTourPdfBuilder pdfBuilder,
                                RapportFinSessionPdfBuilder finSessionPdfBuilder,
-                               @org.springframework.beans.factory.annotation.Autowired(required = false) JavaMailSender mailSender) {
+                               @org.springframework.beans.factory.annotation.Autowired(required = false) JavaMailSender mailSender,
+                               EmailLayout layout) {
         this.membreRepository = membreRepository;
         this.pdfBuilder = pdfBuilder;
         this.finSessionPdfBuilder = finSessionPdfBuilder;
         this.mailSender = mailSender;
+        this.layout = layout;
     }
 
     @Value("${spring.mail.from:noreply@tontinepro.com}")
@@ -48,6 +52,7 @@ public class RapportEmailService {
 
     @Async("notificationExecutor")
     public void envoyerRapportTour(UUID tontineId, RapportTourResponse rapport) {
+        if (mailSender == null) return;
         List<Membre> membres = membreRepository.findAllByTontineIdWithUser(tontineId);
         if (membres.isEmpty()) return;
 
@@ -62,24 +67,27 @@ public class RapportEmailService {
         String nomFichier = "rapport-tour-session" + rapport.sessionNumero()
                 + "-" + MOIS_FR[rapport.mois()] + rapport.annee() + ".pdf";
 
-        String sujet = "[TontinePro] Rapport de tour — " + rapport.tontineNom()
+        String titre = "Rapport de tour — " + rapport.tontineNom()
                 + " — " + MOIS_FR[rapport.mois()] + " " + rapport.annee();
+        String sujet = "[TontinePro] " + titre;
 
         String corps = buildCorps(rapport);
+        String html = layout.html(titre, corps);
 
         for (Membre m : membres) {
             String email = m.getUser().getEmail();
             try {
                 MimeMessage msg = mailSender.createMimeMessage();
                 MimeMessageHelper helper = new MimeMessageHelper(msg, true, "UTF-8");
-                helper.setFrom(from);
+                helper.setFrom(from, "TontinePro");
                 helper.setTo(email);
                 helper.setSubject(sujet);
-                helper.setText(corps, false);
+                helper.setText(corps, html);
                 helper.addAttachment(nomFichier, new org.springframework.core.io.ByteArrayResource(pdf));
                 mailSender.send(msg);
                 log.debug("Rapport de tour envoyé à {}", email);
-            } catch (MessagingException e) {
+            } catch (MessagingException | org.springframework.mail.MailException
+                     | java.io.UnsupportedEncodingException e) {
                 log.error("Échec envoi rapport à {} : {}", email, e.getMessage());
             }
         }
@@ -102,15 +110,17 @@ public class RapportEmailService {
         String nomFichier = "rapport-fin-session" + rapport.sessionNumero()
                 + "-" + rapport.tontineNom().replaceAll("\\s+", "_") + ".pdf";
 
-        String sujet = "[TontinePro] Rapport de fin de session — " + rapport.tontineNom()
+        String titre = "Rapport de fin de session — " + rapport.tontineNom()
                 + " — Session n°" + rapport.sessionNumero();
+        String sujet = "[TontinePro] " + titre;
 
         String corps = """
                 Bonjour,
 
                 La session n°%d de la tontine « %s » est clôturée.
-                Vous trouverez en pièce jointe le bilan financier complet de la session
-                (cotisations, redistributions, épargne, prêts, fonds de solidarité) ainsi
+
+                Vous trouverez en pièce jointe le bilan financier complet de la session \
+                (cotisations, redistributions, épargne, prêts, fonds de solidarité) ainsi \
                 que votre fiche individuelle.
 
                 Tours réalisés      : %d / %d
@@ -124,20 +134,22 @@ public class RapportEmailService {
                 rapport.nbToursRealises(), rapport.nbToursTotal(),
                 rapport.totalCotisations(), rapport.totalRedistribue(),
                 rapport.soldeFondsSolidarite());
+        String html = layout.html(titre, corps);
 
         for (Membre m : membres) {
             String email = m.getUser().getEmail();
             try {
                 MimeMessage msg = mailSender.createMimeMessage();
                 MimeMessageHelper helper = new MimeMessageHelper(msg, true, "UTF-8");
-                helper.setFrom(from);
+                helper.setFrom(from, "TontinePro");
                 helper.setTo(email);
                 helper.setSubject(sujet);
-                helper.setText(corps, false);
+                helper.setText(corps, html);
                 helper.addAttachment(nomFichier, new org.springframework.core.io.ByteArrayResource(pdf));
                 mailSender.send(msg);
                 log.debug("Rapport de fin de session envoyé à {}", email);
-            } catch (MessagingException e) {
+            } catch (MessagingException | org.springframework.mail.MailException
+                     | java.io.UnsupportedEncodingException e) {
                 log.error("Échec envoi rapport fin de session à {} : {}", email, e.getMessage());
             }
         }
