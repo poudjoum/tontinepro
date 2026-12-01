@@ -210,7 +210,7 @@ public class MembreImportService {
                   • Identifiant : %s
                   • Mot de passe temporaire : %s
 
-                Pour des raisons de sécurité, vous devrez OBLIGATOIREMENT changer ce mot de passe
+                Pour des raisons de sécurité, vous devrez OBLIGATOIREMENT changer ce mot de passe \
                 lors de votre première connexion.
 
                 Connectez-vous dès maintenant : %s

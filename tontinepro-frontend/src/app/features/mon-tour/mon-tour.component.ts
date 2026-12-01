@@ -4,7 +4,7 @@ import { SessionService } from '../../core/services/session.service';
 import { CotisationService } from '../../core/services/cotisation.service';
 import { TontineContextService } from '../../core/services/tontine-context.service';
 import { CotisationResponse } from '../../core/models/cotisation.model';
-import { MonTourResponse, MonBeneficeResponse, OrdreBeneficiaireResponse } from '../../core/models/session.model';
+import { MonTourResponse, MonBeneficeResponse, OrdreBeneficiaireResponse, MesCotisationsAVenirResponse } from '../../core/models/session.model';
 
 @Component({
   selector: 'app-mon-tour',
@@ -27,6 +27,7 @@ export class MonTourComponent implements OnInit {
   benefices     = signal<MonBeneficeResponse[]>([]);
   echeancier    = signal<OrdreBeneficiaireResponse[]>([]);
   mesCotisations = signal<CotisationResponse[]>([]);
+  aVenir        = signal<MesCotisationsAVenirResponse | null>(null);
   loading       = signal(true);
   error         = signal('');
 
@@ -53,7 +54,7 @@ export class MonTourComponent implements OnInit {
   charger(): void {
     const id = this.ctx.tontineCouranteId() ?? undefined;
     this.loading.set(true);
-    let pending = 3;
+    let pending = 4;
     const done = () => { if (--pending === 0) this.loading.set(false); };
 
     this.svc.monTour(id).subscribe({
@@ -71,6 +72,11 @@ export class MonTourComponent implements OnInit {
     this.svc.mesBenefices(id).subscribe({
       next: b => { this.benefices.set(b); done(); },
       error: () => { done(); },
+    });
+
+    this.svc.mesCotisationsAVenir(id).subscribe({
+      next: r => { this.aVenir.set(r); done(); },
+      error: () => { this.aVenir.set(null); done(); },
     });
 
     this.cotSvc.getMesCotisations(id).subscribe({
@@ -98,6 +104,12 @@ export class MonTourComponent implements OnInit {
     const cot = this.mesCotisations().find(c => c.mois === mois && c.annee === annee);
     return cot?.statut === 'PAYEE' ? cot.montant : 0;
   }
+
+  /** Prochaine échéance pas encore payée et pas encore passée. */
+  prochaineEcheance = computed(() => {
+    const aujourdhui = new Date().toISOString().slice(0, 10);
+    return this.aVenir()?.echeances.find(e => !e.payee && e.dateTour >= aujourdhui) ?? null;
+  });
 
   joursRestants(d: string | null | undefined): string | null {
     if (!d) return null;

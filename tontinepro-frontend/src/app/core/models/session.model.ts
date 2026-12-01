@@ -108,6 +108,30 @@ export interface MonBeneficeResponse {
   montantRecu: number | null;
 }
 
+/** Après son tour : ce que le membre doit cotiser à chaque bénéficiaire suivant. */
+export interface MesCotisationsAVenirResponse {
+  sessionId: string | null;
+  sessionNumero: number | null;
+  tontineNom: string;
+  /** Faux pour une tontine à lot ou sans session. */
+  applicable: boolean;
+  aBeneficie: boolean;
+  dateMonTour: string | null;
+  totalRestant: number;
+  echeances: EcheanceCotisation[];
+}
+
+export interface EcheanceCotisation {
+  ordreBeneficiaireId: string;
+  dateTour: string;
+  beneficiaireId: string;
+  beneficiaire: string;
+  /** Montant que ce bénéficiaire a versé au tour du membre (0 s'il n'a rien versé). */
+  montant: number;
+  /** Le membre a déjà réglé sa cotisation du mois de ce tour. */
+  payee: boolean;
+}
+
 export interface DetailTourRattrapage {
   numeroTour: number;
   beneficiaireNom: string;

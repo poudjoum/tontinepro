@@ -55,7 +55,7 @@ public class Notification {
         // Prêt
         PRET_DEMANDE, PRET_APPROUVE, PRET_REJETE, PRET_REMBOURSE, PRET_SOLDE,
         // Cotisation
-        COTISATION_PAYEE, COTISATION_EN_RETARD,
+        COTISATION_PAYEE, COTISATION_EN_RETARD, COTISATION_RAPPEL,
         // Épargne
         EPARGNE_DEPOT, EPARGNE_RETRAIT, EPARGNE_INTERETS,
         // Auth

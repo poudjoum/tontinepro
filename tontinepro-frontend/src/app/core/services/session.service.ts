@@ -8,6 +8,7 @@ import {
   OrdreBeneficiaireResponse,
   MonTourResponse,
   MonBeneficeResponse,
+  MesCotisationsAVenirResponse,
   RapportTourResponse,
   RapportFinSessionResponse,
   FondsAideMensuelResponse,
@@ -214,6 +215,13 @@ export class SessionService {
     let params = new HttpParams();
     if (tontineId) params = params.set('tontineId', tontineId);
     return this.http.get<MonBeneficeResponse[]>(`${this.api}/mes-benefices`, { params });
+  }
+
+  /** Après son tour : ce que le membre doit cotiser à chaque bénéficiaire suivant. */
+  mesCotisationsAVenir(tontineId?: string) {
+    let params = new HttpParams();
+    if (tontineId) params = params.set('tontineId', tontineId);
+    return this.http.get<MesCotisationsAVenirResponse>(`${this.api}/mes-cotisations-a-venir`, { params });
   }
 
   genererCotisations(sessionId: string, mois?: number, annee?: number) {
