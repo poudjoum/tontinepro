@@ -9,6 +9,8 @@ import java.util.UUID;
 
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
+    boolean existsByUserIdAndTypeAndReferenceId(UUID userId, Notification.Type type, UUID referenceId);
+
     List<Notification> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
 
     long countByUserIdAndLuFalse(UUID userId);

@@ -99,6 +99,69 @@
         </div>
       }
 
+      <!-- Ce que je dois cotiser après mon tour -->
+      @if (aVenir(); as av) {
+        @if (av.applicable && av.aBeneficie) {
+          <div class="space-y-2">
+            <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide px-1">
+              Ce que je dois cotiser
+            </h2>
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+
+              <!-- Résumé -->
+              <div class="px-4 py-4 border-b border-gray-100 space-y-3">
+                <p class="text-xs text-gray-500">
+                  Vous avez bénéficié le {{ formatDate(av.dateMonTour) }}. À chaque tour suivant, vous versez
+                  au bénéficiaire le montant qu'il vous a versé lors de votre tour.
+                </p>
+                <div class="flex gap-3">
+                  <div class="flex-1 bg-primary-50 rounded-xl px-3 py-2.5">
+                    <p class="text-xs text-primary-700">Reste à cotiser</p>
+                    <p class="text-lg font-bold text-primary-800">{{ fcfa(av.totalRestant) }}</p>
+                  </div>
+                  @if (prochaineEcheance(); as p) {
+                    <div class="flex-1 bg-amber-50 rounded-xl px-3 py-2.5 min-w-0">
+                      <p class="text-xs text-amber-700">Prochain versement</p>
+                      <p class="text-sm font-bold text-amber-900">{{ fcfa(p.montant) }}</p>
+                      <p class="text-xs text-amber-700 truncate">{{ formatDate(p.dateTour) }}</p>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Échéances mois par mois -->
+              @for (e of av.echeances; track e.ordreBeneficiaireId) {
+                <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-50 last:border-0"
+                     [class.opacity-60]="e.payee">
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-gray-800 truncate">{{ e.beneficiaire }}</p>
+                    <p class="text-xs text-gray-500">{{ formatDate(e.dateTour) }}</p>
+                  </div>
+                  <div class="text-right flex-shrink-0">
+                    <p class="text-sm font-semibold"
+                       [class]="e.montant > 0 ? 'text-gray-900' : 'text-gray-400'">
+                      {{ fcfa(e.montant) }}
+                    </p>
+                    @if (e.payee) {
+                      <span class="text-xs font-medium text-green-600">✓ Payé</span>
+                    } @else if (joursRestants(e.dateTour) === 'Date passée') {
+                      <span class="text-xs font-medium text-red-600">Non payé</span>
+                    } @else {
+                      <span class="text-xs text-gray-400">À venir</span>
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <p class="px-4 py-4 text-sm text-gray-500">Aucun tour après le vôtre dans cette session.</p>
+              }
+            </div>
+            <p class="text-xs text-gray-400 px-1">
+              Un rappel vous est envoyé par email quelques jours avant chaque tour.
+            </p>
+          </div>
+        }
+      }
+
       <!-- Calendrier de la session -->
       @if (echeancierTrie().length > 0) {
         <div class="space-y-2">

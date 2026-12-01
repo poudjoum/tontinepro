@@ -27,6 +27,7 @@ import java.util.UUID;
 public class SessionController {
 
     private final SessionService sessionService;
+    private final CotisationsAVenirService cotisationsAVenirService;
     private final RapportFinSessionPdfBuilder rapportFinSessionPdfBuilder;
     private final com.tontinepro.tontinepro_backend.api.rapport.builder.FondsAideMensuelPdfBuilder fondsAideMensuelPdfBuilder;
 
@@ -174,6 +175,14 @@ public class SessionController {
     public List<MonBeneficeResponse> mesBenefices(@AuthenticationPrincipal UserDetails principal,
                                                   @RequestParam(required = false) UUID tontineId) {
         return sessionService.mesBenefices(principal.getUsername(), tontineId);
+    }
+
+    @GetMapping("/mes-cotisations-a-venir")
+    @Operation(summary = "Après son tour : ce que le membre connecté doit cotiser à chaque bénéficiaire suivant "
+            + "(le montant que ce bénéficiaire lui a versé lors de son tour)")
+    public MesCotisationsAVenirResponse mesCotisationsAVenir(@AuthenticationPrincipal UserDetails principal,
+                                                             @RequestParam(required = false) UUID tontineId) {
+        return cotisationsAVenirService.mesCotisationsAVenir(principal.getUsername(), tontineId);
     }
 
     @PostMapping("/{id}/generer-cotisations")
