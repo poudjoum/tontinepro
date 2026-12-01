@@ -25,7 +25,9 @@ RUN chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx \
 
 EXPOSE 80
 
+# 127.0.0.1 et pas localhost : dans l'image alpine, localhost se résout d'abord en ::1,
+# alors que nginx n'écoute qu'en IPv4 → le contrôle échouait et le conteneur restait « unhealthy ».
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD wget -qO- http://localhost:80/ || exit 1
+  CMD wget -qO- http://127.0.0.1:80/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
