@@ -109,6 +109,13 @@ export class AdminComponent {
       color: 'bg-orange-50',
     },
     {
+      title: 'Comptes rendus',
+      desc: 'Rédiger et archiver les séances',
+      route: '/comptes-rendus',
+      icon: '📝',
+      color: 'bg-violet-50',
+    },
+    {
       title: 'Rapports',
       desc: 'PDF et Excel',
       route: '/rapports',

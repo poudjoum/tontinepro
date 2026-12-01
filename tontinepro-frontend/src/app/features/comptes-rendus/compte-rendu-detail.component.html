@@ -1,0 +1,188 @@
+<div class="min-h-screen bg-gray-50">
+
+  <div class="bg-primary-600 text-white px-4 pt-safe-top pb-5 print:hidden">
+    <a routerLink="/comptes-rendus" class="text-primary-200 text-sm mb-3 block">← Tous les comptes rendus</a>
+    <h1 class="text-xl font-bold">
+      @if (nouveau()) { Nouveau compte rendu } @else { Compte rendu de séance }
+    </h1>
+  </div>
+
+  <div class="px-4 py-4 space-y-4">
+
+    @if (loading()) {
+      <div class="flex items-center justify-center py-12">
+        <svg class="animate-spin w-7 h-7 text-primary-600" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+        </svg>
+      </div>
+    }
+
+    @if (conflit()) {
+      <div class="card border border-amber-300 bg-amber-50 space-y-3">
+        <p class="text-sm text-amber-900">{{ conflit() }}</p>
+        <p class="text-xs text-amber-800">
+          Votre texte n'a pas été enregistré. Copiez-le si vous voulez le garder, puis rechargez.
+        </p>
+        <button type="button" class="btn-secondary" (click)="rechargerApresConflit()">
+          Recharger la dernière version
+        </button>
+      </div>
+    }
+
+    @if (error()) {
+      <div class="card border border-red-200 bg-red-50 text-red-700 text-sm">{{ error() }}</div>
+    }
+
+    <!-- ── Édition ──────────────────────────────────────────────────── -->
+    @if (!loading() && edition()) {
+      <form class="card space-y-4" (ngSubmit)="enregistrer()">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="block">
+            <span class="text-sm font-medium text-gray-700">Date de la séance *</span>
+            <input type="date" class="input-field mt-1" name="dateSeance" required
+                   [(ngModel)]="form.dateSeance">
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium text-gray-700">Nombre de présents</span>
+            <input type="number" min="0" class="input-field mt-1" name="nombrePresents"
+                   [(ngModel)]="form.nombrePresents">
+          </label>
+        </div>
+        <label class="block">
+          <span class="text-sm font-medium text-gray-700">Lieu</span>
+          <input type="text" maxlength="200" class="input-field mt-1" name="lieu"
+                 placeholder="Ex. : chez Carolle Watat" [(ngModel)]="form.lieu">
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium text-gray-700">Déroulement</span>
+          <textarea rows="6" maxlength="20000" class="input-field mt-1" name="deroulement"
+                    placeholder="Ouverture, ordre du jour, échanges…" [(ngModel)]="form.deroulement"></textarea>
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium text-gray-700">Décisions</span>
+          <textarea rows="4" maxlength="20000" class="input-field mt-1" name="decisions"
+                    placeholder="Une décision par ligne" [(ngModel)]="form.decisions"></textarea>
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium text-gray-700">Divers</span>
+          <textarea rows="3" maxlength="20000" class="input-field mt-1" name="divers"
+                    [(ngModel)]="form.divers"></textarea>
+        </label>
+
+        @if (!nouveau()) {
+          <p class="text-xs text-gray-500">
+            L'enregistrement crée la version {{ (cr()?.version ?? 0) + 1 }}. Les versions précédentes restent consultables.
+          </p>
+        }
+        <div class="flex gap-3">
+          <button type="button" class="btn-secondary" (click)="annuler()" [disabled]="saving()">Annuler</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) { Enregistrement… } @else { Enregistrer }
+          </button>
+        </div>
+      </form>
+    }
+
+    <!-- ── Lecture ──────────────────────────────────────────────────── -->
+    @if (!loading() && !edition() && cr(); as cr) {
+
+      @if (versionAffichee(); as v) {
+        <div class="card border border-amber-300 bg-amber-50 flex items-center justify-between gap-3 print:hidden">
+          <p class="text-sm text-amber-900">
+            Ancienne version {{ v.version }}, enregistrée par {{ v.modifiePar ?? '—' }} le {{ formatDateHeure(v.modifieLe) }}.
+          </p>
+          <button type="button" class="text-sm font-semibold text-amber-900 underline flex-shrink-0"
+                  (click)="versionAffichee.set(null)">Version actuelle</button>
+        </div>
+      }
+
+      @if (contenu(); as c) {
+        <article class="card space-y-5">
+          <header class="space-y-1">
+            <p class="text-lg font-bold text-gray-900 first-letter:uppercase">{{ formatDate(c.dateSeance) }}</p>
+            <p class="text-sm text-gray-500">
+              @if (c.lieu) { {{ c.lieu }} }
+              @if (c.lieu && c.nombrePresents != null) { · }
+              @if (c.nombrePresents != null) { {{ c.nombrePresents }} présent(s) }
+            </p>
+          </header>
+
+          @if (c.deroulement) {
+            <section>
+              <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Déroulement</h2>
+              <p class="text-sm text-gray-800 leading-relaxed whitespace-pre-line">{{ c.deroulement }}</p>
+            </section>
+          }
+          @if (c.decisions) {
+            <section>
+              <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Décisions</h2>
+              <p class="text-sm text-gray-800 leading-relaxed whitespace-pre-line">{{ c.decisions }}</p>
+            </section>
+          }
+          @if (c.divers) {
+            <section>
+              <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Divers</h2>
+              <p class="text-sm text-gray-800 leading-relaxed whitespace-pre-line">{{ c.divers }}</p>
+            </section>
+          }
+          @if (!c.deroulement && !c.decisions && !c.divers) {
+            <p class="text-sm text-gray-400">Aucun texte rédigé.</p>
+          }
+
+          <footer class="pt-3 border-t border-gray-100 text-xs text-gray-400">
+            @if (versionAffichee(); as v) {
+              Version {{ v.version }} · {{ v.modifiePar ?? '—' }}, le {{ formatDateHeure(v.modifieLe) }}
+            } @else {
+              Version {{ cr.version }} · modifié par {{ cr.modifiePar ?? '—' }} le {{ formatDateHeure(cr.modifieLe) }}
+            }
+          </footer>
+        </article>
+      }
+
+      <div class="space-y-2 print:hidden">
+        @if (cr.sessionId && cr.ordreBeneficiaireId) {
+          <a [routerLink]="['/rapport-tour', cr.sessionId, cr.ordreBeneficiaireId]"
+             class="flex items-center justify-between bg-white rounded-xl px-4 py-3 shadow-sm border border-gray-100 text-sm font-medium text-gray-800 active:bg-gray-50">
+            <span>📊 Rapport de tour chiffré de cette séance</span>
+            <span class="text-gray-400">›</span>
+          </a>
+        }
+        @if (auth.isGestionnaire() && !versionAffichee()) {
+          <button type="button" class="btn-primary" (click)="modifier()">✏️ Modifier</button>
+        }
+        <button type="button" class="btn-secondary" (click)="imprimer()">🖨 Imprimer</button>
+      </div>
+
+      <!-- Historique des versions -->
+      @if (versions().length > 1) {
+        <div class="space-y-2 print:hidden">
+          <button type="button" class="flex items-center justify-between w-full px-1 text-sm font-semibold text-gray-600 uppercase tracking-wide"
+                  (click)="afficherVersions.set(!afficherVersions())">
+            <span>Historique · {{ versions().length }} versions</span>
+            <span>{{ afficherVersions() ? '▲' : '▼' }}</span>
+          </button>
+          @if (afficherVersions()) {
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+              @for (v of versions(); track v.version) {
+                @let selectionnee = versionAffichee()?.version === v.version || (!versionAffichee() && v.version === cr.version);
+                <button type="button" (click)="voirVersion(v)"
+                        class="w-full text-left flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-50 last:border-0"
+                        [class.bg-primary-50]="selectionnee">
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-gray-800">
+                      Version {{ v.version }}
+                      @if (v.version === cr.version) { <span class="badge-success ml-1">actuelle</span> }
+                    </p>
+                    <p class="text-xs text-gray-500 truncate">{{ v.modifiePar ?? '—' }} · {{ formatDateHeure(v.modifieLe) }}</p>
+                  </div>
+                  <span class="text-xs text-primary-600 flex-shrink-0">{{ selectionnee ? 'Affichée' : 'Voir' }}</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+</div>
