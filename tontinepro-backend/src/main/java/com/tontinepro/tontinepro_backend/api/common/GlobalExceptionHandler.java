@@ -38,6 +38,14 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(com.tontinepro.tontinepro_backend.api.compterendu.ConflitVersionException.class)
+    public ProblemDetail handleConflitVersion(RuntimeException ex) {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+        problem.setTitle("Modifié entre-temps");
+        problem.setDetail(ex.getMessage());
+        return problem;
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);

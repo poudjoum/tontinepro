@@ -182,6 +182,16 @@ export const routes: Routes = [
           import('./features/documents/documents.component').then(m => m.DocumentsComponent),
       },
       {
+        path: 'comptes-rendus',
+        loadComponent: () =>
+          import('./features/comptes-rendus/comptes-rendus.component').then(m => m.ComptesRendusComponent),
+      },
+      {
+        path: 'comptes-rendus/:id',
+        loadComponent: () =>
+          import('./features/comptes-rendus/compte-rendu-detail.component').then(m => m.CompteRenduDetailComponent),
+      },
+      {
         path: 'rapport-tour/:sessionId/:ordreBeneficiaireId',
         loadComponent: () =>
           import('./features/rapport-tour/rapport-tour.component').then(m => m.RapportTourComponent),

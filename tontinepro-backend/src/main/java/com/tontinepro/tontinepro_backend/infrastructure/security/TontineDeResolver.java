@@ -1,5 +1,6 @@
 package com.tontinepro.tontinepro_backend.infrastructure.security;
 
+import com.tontinepro.tontinepro_backend.domain.compterendu.CompteRenduSeanceRepository;
 import com.tontinepro.tontinepro_backend.domain.aide.AideRepository;
 import com.tontinepro.tontinepro_backend.domain.aide.RubriqueAideRepository;
 import com.tontinepro.tontinepro_backend.domain.cotisation.CotisationRepository;
@@ -37,10 +38,16 @@ public class TontineDeResolver {
     private final EcheancePretRepository echeanceRepository;
     private final DemandeAdhesionRepository demandeRepository;
     private final SanctionRepository sanctionRepository;
+    private final CompteRenduSeanceRepository compteRenduRepository;
 
     public UUID membre(UUID id) {
         if (id == null) return null;
         return membreRepository.findById(id).map(m -> m.getTontine().getId()).orElse(null);
+    }
+
+    public UUID compteRendu(UUID id) {
+        if (id == null) return null;
+        return compteRenduRepository.findById(id).map(c -> c.getTontine().getId()).orElse(null);
     }
 
     public UUID session(UUID id) {
