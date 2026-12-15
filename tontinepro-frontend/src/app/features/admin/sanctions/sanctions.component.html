@@ -87,6 +87,8 @@
                 <p class="text-sm font-medium text-gray-800">{{ s.membrePrenom }} {{ s.membreNom }}</p>
                 @if (s.payee) {
                   <span class="badge-green">Payée</span>
+                } @else if (s.montantPaye > 0) {
+                  <span class="badge-yellow">Partielle</span>
                 } @else {
                   <span class="badge-red">Impayée</span>
                 }
@@ -95,14 +97,56 @@
               @if (s.motif) {
                 <p class="text-xs text-gray-400 mt-0.5 italic">{{ s.motif }}</p>
               }
+              @if (s.montantPaye > 0 && !s.payee) {
+                <p class="text-xs mt-0.5">
+                  <span class="text-green-700">Payé {{ fcfa(s.montantPaye) }}</span>
+                  · <span class="text-red-600 font-medium">reste {{ fcfa(s.resteAPayer) }}</span>
+                </p>
+              }
+              @for (r of s.reglements; track r.id) {
+                <p class="text-[11px] text-gray-500 flex items-center gap-2">
+                  <span>{{ formatDate(r.dateReglement) }} · {{ fcfa(r.montant) }}</span>
+                  <button (click)="annulerReglement(s, r.id)" class="text-red-500 underline">annuler</button>
+                </p>
+              }
             </div>
-            @if (!s.payee) {
-              <button (click)="payer(s.id)"
+            @if (!s.payee && reglementOuvert() !== s.id) {
+              <button (click)="ouvrirReglement(s)"
                       class="flex-shrink-0 px-3 py-1.5 text-xs font-medium rounded-lg bg-green-50 text-green-700">
-                Marquer payée
+                Encaisser
               </button>
             }
           </div>
+          @if (reglementOuvert() === s.id) {
+            <div class="mt-3 pt-3 border-t border-gray-100 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-medium text-gray-600 mb-1">Montant reçu (FCFA)</label>
+                  <input [(ngModel)]="reglement.montant" type="number" min="1" [max]="s.resteAPayer"
+                         class="input-field" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-600 mb-1">Date</label>
+                  <input [(ngModel)]="reglement.date" type="date" [max]="aujourdhui" class="input-field" />
+                </div>
+              </div>
+              <p class="text-[11px] text-gray-400">
+                Reste à payer : {{ fcfa(s.resteAPayer) }}. Le montant entre dans la caisse de la séance de cette date.
+              </p>
+              @if (erreurReglement()) {
+                <div class="bg-red-50 text-red-700 text-xs rounded-lg px-3 py-2">{{ erreurReglement() }}</div>
+              }
+              <div class="flex gap-2">
+                <button (click)="encaisser(s)"
+                        [disabled]="saving() || !reglement.montant || reglement.montant <= 0 || reglement.montant > s.resteAPayer"
+                        class="btn-primary flex-1">
+                  @if (saving()) { Enregistrement… } @else { Encaisser }
+                </button>
+                <button (click)="reglementOuvert.set(null)"
+                        class="px-4 py-2 text-sm rounded-lg bg-gray-100 text-gray-700">Annuler</button>
+              </div>
+            </div>
+          }
         </div>
       } @empty {
         <p class="text-center text-sm text-gray-400 py-6">Aucune sanction</p>

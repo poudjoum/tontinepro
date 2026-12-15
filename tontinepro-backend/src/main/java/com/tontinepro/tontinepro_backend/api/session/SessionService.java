@@ -4,6 +4,8 @@ import com.tontinepro.tontinepro_backend.api.cotisation.dto.CotisationResponse;
 import com.tontinepro.tontinepro_backend.api.notification.NotificationService;
 import com.tontinepro.tontinepro_backend.api.session.dto.*;
 import com.tontinepro.tontinepro_backend.domain.sanction.Sanction;
+import com.tontinepro.tontinepro_backend.domain.sanction.ReglementSanction;
+import com.tontinepro.tontinepro_backend.domain.sanction.ReglementSanctionRepository;
 import com.tontinepro.tontinepro_backend.domain.sanction.SanctionRepository;
 import com.tontinepro.tontinepro_backend.domain.aide.Aide;
 import com.tontinepro.tontinepro_backend.domain.aide.ContributionFondsAide;
@@ -53,6 +55,8 @@ public class SessionService {
     private final MembreRepository membreRepository;
     private final CotisationRepository cotisationRepository;
     private final SanctionRepository sanctionRepository;
+    private final ReglementSanctionRepository reglementSanctionRepository;
+    private final CaisseService caisseService;
     private final PeriodiciteService periodiciteService;
     private final NotificationService notificationService;
     private final RapportEmailService rapportEmailService;
@@ -1174,13 +1178,35 @@ public class SessionService {
         Map<UUID, Cotisation> cotParMembre = cotisations.stream()
                 .collect(Collectors.toMap(c -> c.getMembre().getId(), c -> c, (a, b) -> a));
 
-        // Sanctions non payées par membre pour cette tontine
+        // Caisse : fond global avant / après cette séance (séances tenues jusqu'à elle au moins)
+        java.time.LocalDate finJournal = dateTour.isAfter(java.time.LocalDate.now())
+                ? dateTour : java.time.LocalDate.now();
+        JournalCaisseResponse journal = caisseService.journal(session, finJournal);
+        JournalCaisseResponse.CaisseSeance caisse = caisseService.seance(journal, dateTour).orElse(null);
+        // Les règlements encaissés depuis la séance précédente entrent dans celle-ci (même règle que la caisse)
+        java.time.LocalDate seancePrecedente = journal.seances().stream()
+                .map(JournalCaisseResponse.CaisseSeance::date)
+                .filter(d -> d.isBefore(dateTour))
+                .max(Comparator.naturalOrder())
+                .orElse(session.getDateDebut().minusDays(1));
+
+        // Sanctions : reste à payer par membre, et règlements encaissés pour cette séance
+        List<ReglementSanction> reglements = reglementSanctionRepository.findAllBySanctionTontineId(tontine.getId());
+        Map<UUID, BigDecimal> regleParSanction = reglements.stream()
+                .collect(Collectors.groupingBy(r -> r.getSanction().getId(),
+                        Collectors.reducing(BigDecimal.ZERO, ReglementSanction::getMontant, BigDecimal::add)));
         Map<UUID, BigDecimal> sanctionsParMembre = sanctionRepository
                 .findAllByTontineId(tontine.getId()).stream()
-                .filter(s -> !s.isPayee())
                 .collect(Collectors.groupingBy(
                         s -> s.getMembre().getId(),
-                        Collectors.reducing(BigDecimal.ZERO, Sanction::getMontant, BigDecimal::add)));
+                        Collectors.reducing(BigDecimal.ZERO,
+                                s -> s.getMontant().subtract(regleParSanction.getOrDefault(s.getId(), BigDecimal.ZERO))
+                                        .max(BigDecimal.ZERO),
+                                BigDecimal::add)));
+        Map<UUID, BigDecimal> sanctionsPayeesParMembre = reglements.stream()
+                .filter(r -> r.getDateReglement().isAfter(seancePrecedente) && !r.getDateReglement().isAfter(dateTour))
+                .collect(Collectors.groupingBy(r -> r.getSanction().getMembre().getId(),
+                        Collectors.reducing(BigDecimal.ZERO, ReglementSanction::getMontant, BigDecimal::add)));
 
         // Membres actifs TONTINE uniquement dans le tableau principal
         List<Membre> membres = membreRepository.findAllByTontineIdAndStatutAndTypeParticipation(
@@ -1193,18 +1219,20 @@ public class SessionService {
             BigDecimal fond   = payee ? safe(cot.getMontantFondAide())   : BigDecimal.ZERO;
             BigDecimal repas  = payee ? safe(cot.getMontantRepas())      : BigDecimal.ZERO;
             BigDecimal sanct  = sanctionsParMembre.getOrDefault(m.getId(), BigDecimal.ZERO);
+            BigDecimal sanctPayees = sanctionsPayeesParMembre.getOrDefault(m.getId(), BigDecimal.ZERO);
             Cotisation.MoyenPaiement moyen = payee ? cot.getMoyenPaiement() : null;
             BigDecimal cash = payee ? cot.getMontantCash() : null;
             BigDecimal mobileMoney = payee ? cot.getMontantMobileMoney() : null;
             return new RapportTourResponse.LigneRapport(
                     m.getId(), m.getPrenom() + " " + m.getNom(), m.getMatricule(),
-                    cotis, fond, repas, sanct, payee, moyen, cash, mobileMoney);
+                    cotis, fond, repas, sanct, sanctPayees, payee, moyen, cash, mobileMoney);
         }).toList();
 
         BigDecimal totalCotis  = lignes.stream().map(RapportTourResponse.LigneRapport::cotisation).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal totalFond   = lignes.stream().map(RapportTourResponse.LigneRapport::fond).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal totalRepas  = lignes.stream().map(RapportTourResponse.LigneRapport::repas).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal totalSanct  = lignes.stream().map(RapportTourResponse.LigneRapport::sanctions).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalSanctPayees = lignes.stream().map(RapportTourResponse.LigneRapport::sanctionsPayees).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal totalCash   = lignes.stream().map(RapportTourResponse.LigneRapport::montantCash)
                 .filter(v -> v != null).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal totalMobileMoney = lignes.stream().map(RapportTourResponse.LigneRapport::montantMobileMoney)
@@ -1271,9 +1299,9 @@ public class SessionService {
                 beneficiaireNom,
                 ob.getMembre().getMatricule(),
                 lignes,
-                totalCotis, totalFond, totalRepas, totalSanct, totalCash, totalMobileMoney,
+                totalCotis, totalFond, totalRepas, totalSanct, totalSanctPayees, totalCash, totalMobileMoney,
                 potBrut, fondBeneficiaire, cagnotte,
-                contributeurs, partsLot);
+                contributeurs, partsLot, caisse);
     }
 
     /**
@@ -1367,6 +1395,29 @@ public class SessionService {
         BigDecimal soldeFondsSolidarite = fondsAideRepository.findByTontineId(tontineId)
                 .map(f -> safe(f.getSolde())).orElse(BigDecimal.ZERO);
 
+        // Caisse et sanctions : règlements encaissés pendant la session, reste à payer
+        JournalCaisseResponse caisse = caisseService.journal(session);
+        LocalDate finCaisse = session.getStatut() == SessionTontine.Statut.TERMINEE && session.getDateFin() != null
+                ? session.getDateFin() : LocalDate.now();
+        List<ReglementSanction> reglements = reglementSanctionRepository.findAllBySanctionTontineId(tontineId);
+        Map<UUID, BigDecimal> sanctPayeesParMembre = reglements.stream()
+                .filter(r -> !r.getDateReglement().isBefore(debut) && !r.getDateReglement().isAfter(finCaisse))
+                .collect(Collectors.groupingBy(r -> r.getSanction().getMembre().getId(),
+                        Collectors.reducing(BigDecimal.ZERO, ReglementSanction::getMontant, BigDecimal::add)));
+        Map<UUID, BigDecimal> regleParSanction = reglements.stream()
+                .collect(Collectors.groupingBy(r -> r.getSanction().getId(),
+                        Collectors.reducing(BigDecimal.ZERO, ReglementSanction::getMontant, BigDecimal::add)));
+        Map<UUID, BigDecimal> sanctRestantesParMembre = sanctionRepository.findAllByTontineId(tontineId).stream()
+                .collect(Collectors.groupingBy(s -> s.getMembre().getId(),
+                        Collectors.reducing(BigDecimal.ZERO,
+                                s -> s.getMontant().subtract(regleParSanction.getOrDefault(s.getId(), BigDecimal.ZERO))
+                                        .max(BigDecimal.ZERO),
+                                BigDecimal::add)));
+        BigDecimal totalSanctionsPayees = sanctPayeesParMembre.values().stream()
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal sanctionsRestantes = sanctRestantesParMembre.values().stream()
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
         // Fiches individuelles (membres du calendrier de la session)
         List<RapportFinSessionResponse.FicheMembre> fiches = ordres.stream().map(ob -> {
             Membre m = ob.getMembre();
@@ -1376,6 +1427,8 @@ public class SessionService {
                     cotiseParMembre.getOrDefault(mId, BigDecimal.ZERO),
                     fondParMembre.getOrDefault(mId, BigDecimal.ZERO),
                     repasParMembre.getOrDefault(mId, BigDecimal.ZERO),
+                    sanctPayeesParMembre.getOrDefault(mId, BigDecimal.ZERO),
+                    sanctRestantesParMembre.getOrDefault(mId, BigDecimal.ZERO),
                     ob.isBeneficie(),
                     ob.getDateBenefice(),
                     safe(ob.getMontantRecu()),
@@ -1394,6 +1447,7 @@ public class SessionService {
                 arriereService.lister(tontineId).stream()
                         .map(com.tontinepro.tontinepro_backend.api.aide.dto.ArriereResponse::resteDu)
                         .reduce(BigDecimal.ZERO, BigDecimal::add),
+                totalSanctionsPayees, sanctionsRestantes, caisse,
                 fiches);
     }
 

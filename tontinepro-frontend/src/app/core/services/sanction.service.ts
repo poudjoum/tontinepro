@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { CreerSanctionRequest, SanctionResponse } from '../models/sanction.model';
+import { CreerSanctionRequest, ReglerSanctionRequest, SanctionResponse } from '../models/sanction.model';
 
 @Injectable({ providedIn: 'root' })
 export class SanctionService {
@@ -27,5 +27,14 @@ export class SanctionService {
 
   marquerPayee(id: string) {
     return this.http.patch<SanctionResponse>(`${this.api}/${id}/payer`, {});
+  }
+
+  /** Règlement partiel ou total. */
+  regler(id: string, request: ReglerSanctionRequest) {
+    return this.http.post<SanctionResponse>(`${this.api}/${id}/reglements`, request);
+  }
+
+  annulerReglement(id: string, reglementId: string) {
+    return this.http.delete<SanctionResponse>(`${this.api}/${id}/reglements/${reglementId}`);
   }
 }

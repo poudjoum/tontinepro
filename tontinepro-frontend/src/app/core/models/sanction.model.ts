@@ -22,9 +22,24 @@ export interface SanctionResponse {
   montant: number;
   motif: string | null;
   payee: boolean;
+  montantPaye: number;
+  resteAPayer: number;
+  reglements: ReglementSanction[];
   referenceId: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ReglementSanction {
+  id: string;
+  montant: number;
+  dateReglement: string;
+}
+
+export interface ReglerSanctionRequest {
+  montant: number;
+  /** yyyy-MM-dd ; aujourd'hui si absent. */
+  dateReglement?: string;
 }
 
 export interface CreerSanctionRequest {

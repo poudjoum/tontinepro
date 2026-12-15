@@ -4,6 +4,7 @@ import com.lowagie.text.*;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import com.tontinepro.tontinepro_backend.api.session.dto.JournalCaisseResponse;
 import com.tontinepro.tontinepro_backend.api.session.dto.RapportTourResponse;
 import com.tontinepro.tontinepro_backend.domain.membre.Membre;
 import org.springframework.stereotype.Component;
@@ -48,6 +49,10 @@ public class RapportTourPdfBuilder {
             if (r.contributeursSolidaires() != null && !r.contributeursSolidaires().isEmpty()) {
                 doc.add(Chunk.NEWLINE);
                 ajouterContributeursSolidaires(doc, r.contributeursSolidaires());
+            }
+            if (r.caisse() != null) {
+                doc.add(Chunk.NEWLINE);
+                ajouterCaisse(doc, r.caisse());
             }
             ajouterPied(doc);
         } catch (DocumentException e) {
@@ -108,13 +113,13 @@ public class RapportTourPdfBuilder {
         Font fData = FontFactory.getFont(FontFactory.HELVETICA, 8);
         Font fBold = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8);
 
-        PdfPTable t = new PdfPTable(8);
+        PdfPTable t = new PdfPTable(9);
         t.setWidthPercentage(100f);
-        t.setWidths(new float[]{26f, 10f, 10f, 10f, 10f, 10f, 10f, 4f});
+        t.setWidths(new float[]{24f, 10f, 9f, 9f, 10f, 10f, 10f, 10f, 4f});
         t.setHeaderRows(1);
         t.setSpacingAfter(8f);
 
-        for (String h : new String[]{"Nom & Prénoms", "Cotisation", "Fond d'aide", "Repas", "Sanctions", "Cash", "M. Money", "✓"}) {
+        for (String h : new String[]{"Nom & Prénoms", "Cotisation", "Fond d'aide", "Repas", "Sanctions payées", "Sanctions à payer", "Cash", "M. Money", "✓"}) {
             t.addCell(cellEntete(h, fEnt, BLEU_FONCE));
         }
 
@@ -126,6 +131,8 @@ public class RapportTourPdfBuilder {
             t.addCell(cellDonnee(fcfa(l.cotisation()), fData, bg, Element.ALIGN_RIGHT));
             t.addCell(cellDonnee(fcfa(l.fond()), fData, bg, Element.ALIGN_RIGHT));
             t.addCell(cellDonnee(fcfa(l.repas()), fData, bg, Element.ALIGN_RIGHT));
+            Color fPayees = l.sanctionsPayees().signum() > 0 ? VERT : Color.GRAY;
+            t.addCell(cellDonnee(fcfa(l.sanctionsPayees()), FontFactory.getFont(FontFactory.HELVETICA, 8, fPayees), bg, Element.ALIGN_RIGHT));
             Color fSanct = l.sanctions().compareTo(BigDecimal.ZERO) > 0 ? ROUGE : Color.GRAY;
             t.addCell(cellDonnee(fcfa(l.sanctions()), FontFactory.getFont(FontFactory.HELVETICA, 8, fSanct), bg, Element.ALIGN_RIGHT));
             t.addCell(cellDonnee(l.montantCash() != null ? fcfa(l.montantCash()) : "—", fData, bg, Element.ALIGN_RIGHT));
@@ -141,6 +148,7 @@ public class RapportTourPdfBuilder {
         t.addCell(cellDonnee(fcfa(r.totalCotisations()), fTot, bgTotal, Element.ALIGN_RIGHT));
         t.addCell(cellDonnee(fcfa(r.totalFond()), fTot, bgTotal, Element.ALIGN_RIGHT));
         t.addCell(cellDonnee(fcfa(r.totalRepas()), fTot, bgTotal, Element.ALIGN_RIGHT));
+        t.addCell(cellDonnee(fcfa(r.totalSanctionsPayees()), fTot, bgTotal, Element.ALIGN_RIGHT));
         t.addCell(cellDonnee(fcfa(r.totalSanctions()), fTot, bgTotal, Element.ALIGN_RIGHT));
         t.addCell(cellDonnee(fcfa(r.totalCash()), fTot, bgTotal, Element.ALIGN_RIGHT));
         t.addCell(cellDonnee(fcfa(r.totalMobileMoney()), fTot, bgTotal, Element.ALIGN_RIGHT));
@@ -242,6 +250,53 @@ public class RapportTourPdfBuilder {
         t.addCell(cellDonnee("", fTot, bgTotal, Element.ALIGN_RIGHT));
         t.addCell(cellDonnee("", fTot, bgTotal, Element.ALIGN_RIGHT));
         t.addCell(cellDonnee(fcfa(totalRemis), fTot, bgTotal, Element.ALIGN_RIGHT));
+        doc.add(t);
+    }
+
+    /** Caisse du jour : fond global avant la séance, entrées, sorties, fond global après. */
+    private void ajouterCaisse(Document doc, JournalCaisseResponse.CaisseSeance c) throws DocumentException {
+        Font fSection = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, BLEU_FONCE);
+        Paragraph s = new Paragraph("CAISSE DU JOUR", fSection);
+        s.setSpacingAfter(6f);
+        doc.add(s);
+
+        Font fLabel = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.DARK_GRAY);
+        Font fValeur = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, BLEU_FONCE);
+        Font fEntree = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, VERT);
+        Font fSortie = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, ROUGE);
+        Color bgEntree = new Color(232, 245, 233);
+        Color bgSortie = new Color(253, 235, 236);
+
+        PdfPTable t = new PdfPTable(2);
+        t.setWidthPercentage(80f);
+        t.setHorizontalAlignment(Element.ALIGN_CENTER);
+        t.setWidths(new float[]{60f, 40f});
+        t.setSpacingAfter(8f);
+
+        lignesBilan(t, "Fond de caisse global avant la séance", fcfa(c.fondAvant()), fLabel, fValeur, GRIS_CLAIR);
+        lignesBilan(t, "+ Fond collecté du jour", fcfa(c.fondCollecte()), fLabel, fEntree, bgEntree);
+        lignesBilan(t, "+ Sanctions payées", fcfa(c.sanctionsPayees()), fLabel, fEntree, bgEntree);
+        if (c.contributionsAides().signum() > 0) {
+            lignesBilan(t, "+ Contributions aux aides", fcfa(c.contributionsAides()), fLabel, fEntree, bgEntree);
+        }
+        if (c.remboursementsPrets().signum() > 0) {
+            lignesBilan(t, "+ Remboursements de prêts", fcfa(c.remboursementsPrets()), fLabel, fEntree, bgEntree);
+        }
+        lignesBilan(t, "= Entrées de caisse du jour", fcfa(c.totalEntrees()), fLabel, fEntree, bgEntree);
+        if (c.aidesVersees().signum() > 0) {
+            lignesBilan(t, "- Aides versées", "- " + fcfa(c.aidesVersees()), fLabel, fSortie, bgSortie);
+        }
+        if (c.pretsDecaisses().signum() > 0) {
+            lignesBilan(t, "- Prêts décaissés", "- " + fcfa(c.pretsDecaisses()), fLabel, fSortie, bgSortie);
+        }
+
+        Font fFond = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, BLEU_FONCE);
+        Color bgFond = new Color(232, 240, 254);
+        lignesBilan(t, "NOUVEAU FOND DE CAISSE GLOBAL", fcfa(c.fondApres()), fLabel, fFond, bgFond);
+        if (c.arrieresRestants().signum() > 0) {
+            lignesBilan(t, "  ↳ dont arriérés encore dus", fcfa(c.arrieresRestants()), fLabel, fSortie, GRIS_CLAIR);
+            lignesBilan(t, "  ↳ Net en caisse", fcfa(c.netEnCaisse()), fLabel, fValeur, GRIS_CLAIR);
+        }
         doc.add(t);
     }
 

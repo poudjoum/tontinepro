@@ -30,7 +30,8 @@ public record RapportTourResponse(
         BigDecimal totalCotisations,
         BigDecimal totalFond,
         BigDecimal totalRepas,
-        BigDecimal totalSanctions,
+        BigDecimal totalSanctions,        // Σ sanctions restant à payer
+        BigDecimal totalSanctionsPayees,  // Σ règlements de sanctions encaissés pour cette séance
         BigDecimal totalCash,
         BigDecimal totalMobileMoney,
 
@@ -43,7 +44,10 @@ public record RapportTourResponse(
         List<ContributeurAideSociale> contributeursSolidaires,
 
         // Tontine à lot : une ligne par co-bénéficiaire du tour (vide en mode classique)
-        List<PartLotRapport> partsLot
+        List<PartLotRapport> partsLot,
+
+        // Caisse du jour : fond global avant, entrées, sorties, fond global après (null si inconnue)
+        JournalCaisseResponse.CaisseSeance caisse
 
 ) {
     /** Part d'un co-bénéficiaire d'un tour à lot ; retenue et versé à null tant que non versée. */
@@ -64,7 +68,8 @@ public record RapportTourResponse(
             BigDecimal cotisation,
             BigDecimal fond,
             BigDecimal repas,
-            BigDecimal sanctions,
+            BigDecimal sanctions,         // restant à payer
+            BigDecimal sanctionsPayees,   // réglées pour cette séance
             boolean paye,
             Cotisation.MoyenPaiement moyenPaiement,
             BigDecimal montantCash,

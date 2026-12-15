@@ -1,6 +1,7 @@
 package com.tontinepro.tontinepro_backend.api.sanction;
 
 import com.tontinepro.tontinepro_backend.api.sanction.dto.CreerSanctionRequest;
+import com.tontinepro.tontinepro_backend.api.sanction.dto.ReglerSanctionRequest;
 import com.tontinepro.tontinepro_backend.api.sanction.dto.SanctionResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -56,5 +57,23 @@ public class SanctionController {
             @AuthenticationPrincipal UserDetails principal
     ) {
         return sanctionService.marquerPayee(id, principal.getUsername());
+    }
+
+    @PostMapping("/{id}/reglements")
+    @PreAuthorize("@sec.gere(authentication.name, @tontineDe.sanction(#id))")
+    @Operation(summary = "Encaisser un règlement partiel ou total d'une sanction (Secrétaire / Président)")
+    public SanctionResponse regler(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReglerSanctionRequest request,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return sanctionService.regler(id, request, principal.getUsername());
+    }
+
+    @DeleteMapping("/{id}/reglements/{reglementId}")
+    @PreAuthorize("@sec.gere(authentication.name, @tontineDe.sanction(#id))")
+    @Operation(summary = "Annuler un règlement de sanction saisi par erreur (Secrétaire / Président)")
+    public SanctionResponse annulerReglement(@PathVariable UUID id, @PathVariable UUID reglementId) {
+        return sanctionService.annulerReglement(id, reglementId);
     }
 }

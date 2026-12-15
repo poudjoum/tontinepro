@@ -59,8 +59,14 @@ export class SanctionsComponent implements OnInit {
   ];
 
   total = computed(() =>
-    this.sanctions().filter(s => !s.payee).reduce((sum, s) => sum + s.montant, 0)
+    this.sanctions().reduce((sum, s) => sum + (s.resteAPayer ?? 0), 0)
   );
+
+  /** Règlement en cours de saisie : une seule sanction à la fois. */
+  reglementOuvert = signal<string | null>(null);
+  reglement = { montant: 0, date: '' };
+  erreurReglement = signal('');
+  aujourdhui = new Date().toLocaleDateString('en-CA');
 
   ngOnInit(): void {
     this.ctx.init();
@@ -97,12 +103,43 @@ export class SanctionsComponent implements OnInit {
     });
   }
 
-  payer(id: string): void {
-    this.svc.marquerPayee(id).subscribe({
-      next: updated => {
-        this.sanctions.update(list => list.map(s => s.id === id ? updated : s));
-      },
+  ouvrirReglement(s: SanctionResponse): void {
+    this.reglementOuvert.set(s.id);
+    this.reglement = { montant: s.resteAPayer, date: this.aujourdhui };
+    this.erreurReglement.set('');
+  }
+
+  /** Encaisse un règlement partiel ou total, daté du jour où l'argent a été reçu. */
+  encaisser(s: SanctionResponse): void {
+    this.saving.set(true);
+    this.erreurReglement.set('');
+    this.svc.regler(s.id, { montant: this.reglement.montant, dateReglement: this.reglement.date || undefined })
+      .subscribe({
+        next: updated => {
+          this.remplacer(updated);
+          this.reglementOuvert.set(null);
+          this.saving.set(false);
+        },
+        error: e => {
+          this.erreurReglement.set(e.error?.detail ?? e.error?.message ?? 'Erreur lors du règlement');
+          this.saving.set(false);
+        },
+      });
+  }
+
+  annulerReglement(s: SanctionResponse, reglementId: string): void {
+    this.svc.annulerReglement(s.id, reglementId).subscribe({
+      next: updated => this.remplacer(updated),
+      error: e => this.error.set(e.error?.detail ?? e.error?.message ?? "Erreur lors de l'annulation"),
     });
+  }
+
+  private remplacer(updated: SanctionResponse): void {
+    this.sanctions.update(list => list.map(s => s.id === updated.id ? updated : s));
+  }
+
+  formatDate(d: string): string {
+    return new Date(d + 'T00:00:00').toLocaleDateString('fr-FR');
   }
 
   fcfa(n: number): string {

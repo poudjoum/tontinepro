@@ -38,6 +38,11 @@ public record RapportFinSessionResponse(
         BigDecimal pretsEnCours,            // Σ montant restant des prêts en cours
         BigDecimal soldeReporte,            // caisse globale à l'ouverture de la session
         BigDecimal arrieresRestants,        // Σ reste dû des arriérés des membres
+        BigDecimal totalSanctionsPayees,    // Σ règlements de sanctions encaissés pendant la session
+        BigDecimal sanctionsRestantes,      // Σ sanctions restant à payer
+
+        // ── Caisse : fond global séance par séance ──────────────────────────
+        JournalCaisseResponse caisse,
 
         // ── Fiche individuelle par membre ───────────────────────────────────
         List<FicheMembre> fiches
@@ -49,6 +54,8 @@ public record RapportFinSessionResponse(
             BigDecimal cotise,
             BigDecimal fondAideVerse,
             BigDecimal repasVerse,
+            BigDecimal sanctionsPayees,
+            BigDecimal sanctionsRestantes,
             boolean aBeneficie,
             LocalDate dateBenefice,
             BigDecimal recu,

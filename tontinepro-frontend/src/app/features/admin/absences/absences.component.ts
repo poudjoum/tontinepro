@@ -1,6 +1,8 @@
 import { Component, OnInit, signal, inject, effect, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AbsenceService } from '../../../core/services/absence.service';
+import { SanctionService } from '../../../core/services/sanction.service';
+import { SanctionResponse } from '../../../core/models/sanction.model';
 import { MembreService } from '../../../core/services/membre.service';
 import { TontineService } from '../../../core/services/tontine.service';
 import { TontineContextService } from '../../../core/services/tontine-context.service';
@@ -17,6 +19,7 @@ type Mode = 'absence' | 'appel';
 })
 export class AbsencesComponent implements OnInit {
   private absSvc  = inject(AbsenceService);
+  private sanctSvc = inject(SanctionService);
   private mbrSvc  = inject(MembreService);
   private tontSvc = inject(TontineService);
   private ctx     = inject(TontineContextService);
@@ -53,6 +56,13 @@ export class AbsencesComponent implements OnInit {
   presentsSet     = new Set<string>();
   appelResult     = signal<AppelPresenceResult | null>(null);
 
+  // Sanctions d'absence de la réunion, encaissables pendant l'appel
+  sanctions       = signal<SanctionResponse[]>([]);
+  reglementOuvert = signal<string | null>(null);
+  reglement       = { montant: 0, date: '' };
+  erreurReglement = signal('');
+  aujourdhui      = new Date().toLocaleDateString('en-CA');
+
   ngOnInit(): void {
     this.ctx.init();
     if (!this.ctx.tontineCouranteId()) this.loading.set(false);
@@ -70,6 +80,49 @@ export class AbsencesComponent implements OnInit {
       next: a => { this.absences.set(a); this.loading.set(false); },
       error: () => this.loading.set(false),
     });
+    this.sanctSvc.lister(this.tontineId).subscribe({
+      next: s => this.sanctions.set(s),
+      error: () => this.sanctions.set([]),
+    });
+  }
+
+  // ── Encaissement des sanctions d'absence ──────────────────────────────
+
+  /** Sanctions générées par les absences de la réunion du jour de l'appel. */
+  sanctionsReunion(): SanctionResponse[] {
+    const absencesDuJour = new Set(
+      this.absences().filter(a => a.dateReunion === this.appelDate).map(a => a.id));
+    return this.sanctions().filter(s =>
+      s.typeSanction === 'ABSENCE_REUNION' && s.referenceId != null && absencesDuJour.has(s.referenceId));
+  }
+
+  ouvrirReglement(s: SanctionResponse): void {
+    this.reglementOuvert.set(s.id);
+    // Payée pendant la réunion : datée du jour de la réunion (jamais dans le futur)
+    const date = this.appelDate && this.appelDate <= this.aujourdhui ? this.appelDate : this.aujourdhui;
+    this.reglement = { montant: s.resteAPayer, date };
+    this.erreurReglement.set('');
+  }
+
+  encaisser(s: SanctionResponse): void {
+    this.saving.set(true);
+    this.erreurReglement.set('');
+    this.sanctSvc.regler(s.id, { montant: this.reglement.montant, dateReglement: this.reglement.date || undefined })
+      .subscribe({
+        next: updated => {
+          this.sanctions.update(list => list.map(x => x.id === updated.id ? updated : x));
+          this.reglementOuvert.set(null);
+          this.saving.set(false);
+        },
+        error: e => {
+          this.erreurReglement.set(e.error?.detail ?? e.error?.message ?? 'Erreur lors du règlement');
+          this.saving.set(false);
+        },
+      });
+  }
+
+  fcfa(n: number): string {
+    return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n) + ' FCFA';
   }
 
   // ── Absence individuelle ──────────────────────────────────────────────
