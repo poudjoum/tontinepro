@@ -44,7 +44,7 @@
       <!-- Date -->
       <div>
         <label class="block text-xs font-medium text-gray-600 mb-1">Date de la réunion</label>
-        <input [(ngModel)]="appelDate" type="date" class="input-field" />
+        <input [ngModel]="appelDate" (ngModelChange)="changerDate($event)" type="date" class="input-field" />
       </div>
 
       <!-- Actions rapides -->
@@ -60,14 +60,17 @@
       <!-- Liste membres avec toggle présence -->
       <div class="space-y-2">
         @for (m of membres(); track m.id) {
-          <button (click)="togglePresent(m.id)"
+          <button (click)="togglePresent(m.id)" [disabled]="dejaAbsent(m.id)"
                   class="w-full flex items-center justify-between px-4 py-3 rounded-xl border text-left transition-colors"
                   [class]="estPresent(m.id)
                     ? 'border-green-200 bg-green-50'
                     : 'border-red-200 bg-red-50'">
             <div>
               <p class="text-sm font-medium text-gray-800">{{ m.prenom }} {{ m.nom }}</p>
-              <p class="text-xs text-gray-500">{{ m.matricule }}</p>
+              <p class="text-xs text-gray-500">
+                {{ m.matricule }}
+                @if (dejaAbsent(m.id)) { · <span class="text-red-600">absence déjà enregistrée</span> }
+              </p>
             </div>
             <span class="text-lg">{{ estPresent(m.id) ? '✅' : '❌' }}</span>
           </button>
