@@ -303,6 +303,34 @@
                        hover:bg-gray-700 transition-colors flex items-center justify-center gap-2">
           🖨️ Imprimer / Sauvegarder PDF
         </button>
+        @if (peutRenvoyer()) {
+          @if (!confirmerEnvoi()) {
+            <button (click)="confirmerEnvoi.set(true); envoiMessage.set('')"
+                    class="w-full py-3 rounded-xl bg-white border border-gray-300 text-gray-800 font-semibold text-sm
+                           hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
+              ✉️ Renvoyer le rapport aux membres
+            </button>
+          } @else {
+            <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 space-y-2">
+              <p class="text-sm text-amber-900">
+                Tous les membres recevront par email ce rapport mis à jour, marqué « mis à jour ».
+              </p>
+              <div class="flex gap-2">
+                <button (click)="renvoyer()" [disabled]="envoi()" class="btn-primary flex-1">
+                  @if (envoi()) { Envoi… } @else { Confirmer l'envoi }
+                </button>
+                <button (click)="confirmerEnvoi.set(false)"
+                        class="px-4 py-2 text-sm rounded-lg bg-gray-100 text-gray-700">Annuler</button>
+              </div>
+            </div>
+          }
+          @if (envoiMessage()) {
+            <div class="bg-green-50 text-green-700 text-sm rounded-lg px-3 py-2">{{ envoiMessage() }}</div>
+          }
+          @if (envoiErreur()) {
+            <div class="bg-red-50 text-red-700 text-sm rounded-lg px-3 py-2">{{ envoiErreur() }}</div>
+          }
+        }
         <p class="text-[11px] text-gray-400 text-center leading-snug">
           Astuce : dans la fenêtre d'impression, choisis « Enregistrer au format PDF », format A4,
           et décoche « En-têtes et pieds de page » pour un rendu sans URL ni numéro de page.

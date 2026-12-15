@@ -227,6 +227,15 @@ public class SessionController {
         return sessionService.getRapportTour(id, ordreBeneficiaireId);
     }
 
+    @PreAuthorize("@sec.gere(authentication.name, @tontineDe.session(#id))")
+    @PostMapping("/{id}/rapport-tour/{ordreBeneficiaireId}/renvoyer")
+    @Operation(summary = "Renvoyer par email le rapport d'un tour passé, recalculé (Secrétaire / Président)")
+    public java.util.Map<String, Integer> renvoyerRapportTour(
+            @PathVariable UUID id,
+            @PathVariable UUID ordreBeneficiaireId) {
+        return java.util.Map.of("destinataires", sessionService.renvoyerRapportTour(id, ordreBeneficiaireId));
+    }
+
     @PreAuthorize("@sec.membreOuGere(authentication.name, @tontineDe.session(#id))")
     @GetMapping("/{id}/rapport-fin-session")
     @Operation(summary = "Rapport de fin de session : bilan financier complet + fiche par membre")

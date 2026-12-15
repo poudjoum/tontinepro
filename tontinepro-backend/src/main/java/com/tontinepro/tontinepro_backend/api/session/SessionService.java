@@ -388,6 +388,27 @@ public class SessionService {
         return response;
     }
 
+    /**
+     * Renvoie par email le rapport d'un tour déjà validé, recalculé avec les données
+     * actuelles (sanctions payées, caisse du jour). Retourne le nombre de destinataires.
+     */
+    @Transactional(readOnly = true)
+    public int renvoyerRapportTour(UUID sessionId, UUID ordreBeneficiaireId) {
+        OrdreBeneficiaire ob = ordreBeneficiaireRepository.findById(ordreBeneficiaireId)
+                .filter(o -> o.getSession().getId().equals(sessionId))
+                .orElseThrow(() -> new IllegalArgumentException("Tour introuvable"));
+        if (!ob.isBeneficie()) {
+            throw new IllegalStateException("Ce tour n'est pas encore validé : son rapport n'a jamais été envoyé");
+        }
+        if (!rapportEmailService.emailActif()) {
+            throw new IllegalStateException("L'envoi d'emails n'est pas configuré sur ce serveur");
+        }
+        UUID tontineId = ob.getSession().getTontine().getId();
+        RapportTourResponse rapport = getRapportTour(sessionId, ordreBeneficiaireId);
+        rapportEmailService.envoyerRapportTour(tontineId, rapport, true);
+        return membreRepository.findAllByTontineIdWithUser(tontineId).size();
+    }
+
     /** Génère et envoie le rapport de tour par email à tous les membres (async). */
     @Transactional(readOnly = true)
     public void envoyerRapportTour(UUID sessionId, UUID ordreBeneficiaireId) {

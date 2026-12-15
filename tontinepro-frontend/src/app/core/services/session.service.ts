@@ -242,6 +242,12 @@ export class SessionService {
     return this.http.get<RapportTourResponse>(`${this.api}/${sessionId}/rapport-tour/${ordreBeneficiaireId}`);
   }
 
+  /** Renvoie par email à tous les membres le rapport d'un tour validé, recalculé. */
+  renvoyerRapportTour(sessionId: string, ordreBeneficiaireId: string) {
+    return this.http.post<{ destinataires: number }>(
+      `${this.api}/${sessionId}/rapport-tour/${ordreBeneficiaireId}/renvoyer`, {});
+  }
+
   getRapportFinSession(sessionId: string) {
     return this.http.get<RapportFinSessionResponse>(`${this.api}/${sessionId}/rapport-fin-session`);
   }
