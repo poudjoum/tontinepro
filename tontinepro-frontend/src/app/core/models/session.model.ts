@@ -172,7 +172,10 @@ export interface LigneRapport {
   cotisation: number;
   fond: number;
   repas: number;
+  /** Sanctions restant à payer. */
   sanctions: number;
+  /** Sanctions réglées pour cette séance (entrent dans la caisse du jour). */
+  sanctionsPayees: number;
   montantCash: number | null;
   montantMobileMoney: number | null;
   paye: boolean;
@@ -202,6 +205,7 @@ export interface RapportTourResponse {
   totalFond: number;
   totalRepas: number;
   totalSanctions: number;
+  totalSanctionsPayees: number;
   totalCash: number;
   totalMobileMoney: number;
   potBrut: number;
@@ -210,6 +214,35 @@ export interface RapportTourResponse {
   contributeursSolidaires: ContributeurAideSociale[];
   /** Tontine à lot : un co-bénéficiaire par ligne (vide en mode classique). */
   partsLot?: PartLotRapport[];
+  /** Caisse du jour (null si la séance n'est pas dans le journal de caisse). */
+  caisse: CaisseSeance | null;
+}
+
+/** Caisse d'une séance : fond global avant, entrées, sorties, fond global après. */
+export interface CaisseSeance {
+  date: string;
+  fondAvant: number;
+  fondCollecte: number;
+  sanctionsPayees: number;
+  contributionsAides: number;
+  remboursementsPrets: number;
+  totalEntrees: number;
+  aidesVersees: number;
+  pretsDecaisses: number;
+  totalSorties: number;
+  fondApres: number;
+  arrieresRestants: number;
+  netEnCaisse: number;
+}
+
+/** Évolution du fond de caisse global d'une session, séance par séance. */
+export interface JournalCaisse {
+  soldeReporte: number;
+  seances: CaisseSeance[];
+  depuisDerniereSeance: CaisseSeance | null;
+  fondCaisseGlobal: number;
+  arrieresRestants: number;
+  netEnCaisse: number;
 }
 
 export interface PartLotRapport {
@@ -229,6 +262,8 @@ export interface FicheMembreFinSession {
   cotise: number;
   fondAideVerse: number;
   repasVerse: number;
+  sanctionsPayees: number;
+  sanctionsRestantes: number;
   aBeneficie: boolean;
   dateBenefice: string | null;
   recu: number;
@@ -259,6 +294,9 @@ export interface RapportFinSessionResponse {
   pretsEnCours: number;
   soldeReporte: number;
   arrieresRestants: number;
+  totalSanctionsPayees: number;
+  sanctionsRestantes: number;
+  caisse: JournalCaisse | null;
   fiches: FicheMembreFinSession[];
 }
 

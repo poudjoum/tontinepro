@@ -19,6 +19,8 @@ import com.tontinepro.tontinepro_backend.domain.pret.EcheancePretRepository;
 import com.tontinepro.tontinepro_backend.domain.pret.Pret;
 import com.tontinepro.tontinepro_backend.domain.pret.PretRepository;
 import com.tontinepro.tontinepro_backend.domain.sanction.Sanction;
+import com.tontinepro.tontinepro_backend.domain.sanction.ReglementSanction;
+import com.tontinepro.tontinepro_backend.domain.sanction.ReglementSanctionRepository;
 import com.tontinepro.tontinepro_backend.domain.sanction.SanctionRepository;
 import com.tontinepro.tontinepro_backend.domain.session.OrdreBeneficiaire;
 import com.tontinepro.tontinepro_backend.domain.session.OrdreBeneficiaireRepository;
@@ -49,6 +51,7 @@ public class HistoriqueImportService {
     private final CotisationRepository         cotisationRepo;
     private final AbsenceRepository            absenceRepo;
     private final SanctionRepository           sanctionRepo;
+    private final ReglementSanctionRepository  reglementSanctionRepo;
     private final CompteEpargneRepository      compteEpargneRepo;
     private final MouvementEpargneRepository   mouvementEpargneRepo;
     private final FondsAideRepository          fondsAideRepo;
@@ -188,6 +191,13 @@ public class HistoriqueImportService {
                     if (abs.sanctionPayee()) {
                         sanction.setPayee(true);
                         sanctionRepo.save(sanction);
+                        // Payée le jour de la réunion : elle entre dans la caisse de cette séance
+                        reglementSanctionRepo.save(ReglementSanction.builder()
+                                .sanction(sanction)
+                                .montant(sanction.getMontant())
+                                .dateReglement(dateReunion)
+                                .enregistrePar(secretaire)
+                                .build());
                     }
                     sanctImportees++;
                 }

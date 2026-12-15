@@ -9,6 +9,10 @@ import com.tontinepro.tontinepro_backend.domain.membre.Membre;
 import com.tontinepro.tontinepro_backend.domain.membre.MembreRepository;
 import com.tontinepro.tontinepro_backend.domain.notification.Notification;
 import com.tontinepro.tontinepro_backend.domain.notification.NotificationRepository;
+import com.tontinepro.tontinepro_backend.domain.sanction.ReglementSanction;
+import com.tontinepro.tontinepro_backend.domain.sanction.ReglementSanctionRepository;
+import com.tontinepro.tontinepro_backend.domain.sanction.Sanction;
+import com.tontinepro.tontinepro_backend.domain.sanction.SanctionRepository;
 import com.tontinepro.tontinepro_backend.domain.session.OrdreBeneficiaire;
 import com.tontinepro.tontinepro_backend.domain.session.OrdreBeneficiaireRepository;
 import com.tontinepro.tontinepro_backend.domain.session.SessionTontine;
@@ -25,6 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -49,19 +54,25 @@ class RappelCotisationSchedulerTest {
     @Mock PeriodiciteService periodiciteService;
     @Mock NotificationService notificationService;
     @Mock NotificationRepository notificationRepository;
+    @Mock SanctionRepository sanctionRepository;
+    @Mock ReglementSanctionRepository reglementSanctionRepository;
 
     RappelCotisationScheduler scheduler;
     Tontine tontine;
     SessionTontine session;
     List<OrdreBeneficiaire> ordres = new ArrayList<>();
     List<Cotisation> cotisations = new ArrayList<>();
-    Membre moi, yannick;
+    List<Sanction> sanctions = new ArrayList<>();
+    List<ReglementSanction> reglements = new ArrayList<>();
+    List<Membre> actifs = new ArrayList<>();
+    Membre moi, yannick, ange;
 
     @BeforeEach
     void setUp() {
         CotisationsAVenirService service = new CotisationsAVenirService(membreRepository, sessionRepository,
                 ordreRepository, cotisationRepository, periodiciteService);
-        scheduler = new RappelCotisationScheduler(sessionRepository, service, notificationService, notificationRepository);
+        scheduler = new RappelCotisationScheduler(sessionRepository, service, notificationService, notificationRepository,
+                membreRepository, sanctionRepository, reglementSanctionRepository);
         ReflectionTestUtils.setField(scheduler, "joursAvant", 3);
         ReflectionTestUtils.setField(scheduler, "frontendUrl", "https://tontinepro.test");
 
@@ -71,12 +82,18 @@ class RappelCotisationSchedulerTest {
                 .dateDebut(LocalDate.of(2026, 5, 27)).statut(SessionTontine.Statut.EN_COURS).build();
         moi = membre("Rodrigue", "Poudjoum");
         yannick = membre("Yannick", "Mouafo");
+        ange = membre("Ange", "Kamga");
+        actifs.addAll(List.of(moi, yannick));
 
         ordres.add(tour(6, moi, LocalDate.of(2026, 11, 28), true));
         ordres.add(tour(24, yannick, LocalDate.of(2026, 12, 26), false));
         cotisations.add(cotisation(yannick, 11, "50000", Cotisation.Statut.PAYEE));
 
         when(sessionRepository.findAllByStatut(SessionTontine.Statut.EN_COURS)).thenReturn(List.of(session));
+        lenient().when(membreRepository.findAllByTontineIdAndStatut(tontine.getId(), Membre.Statut.ACTIF))
+                .thenReturn(actifs);
+        lenient().when(sanctionRepository.findAllByTontineId(tontine.getId())).thenReturn(sanctions);
+        lenient().when(reglementSanctionRepository.findAllBySanctionTontineId(tontine.getId())).thenReturn(reglements);
         lenient().when(ordreRepository.findAllBySessionIdOrderByOrdre(session.getId())).thenReturn(ordres);
         lenient().when(cotisationRepository.findAllByTontineIdAndMoisAndAnnee(eq(tontine.getId()), anyShort(), anyShort()))
                 .thenAnswer(inv -> {
@@ -123,6 +140,60 @@ class RappelCotisationSchedulerTest {
         cotisations.clear();
         cotisations.add(cotisation(yannick, 11, "0", Cotisation.Statut.PAYEE));
         assertThat(scheduler.envoyerRappels(LocalDate.of(2026, 12, 23))).isZero();
+    }
+
+    @Test
+    void rappelSansMontantAvantSonTourEtSanctionsRestantes() {
+        // Ange n'a pas encore reçu son tour : la tontine n'a pas de montant ; 2 000 sur 5 000 déjà réglés
+        ordres.add(tour(30, ange, LocalDate.of(2027, 1, 30), false));
+        actifs.add(ange);
+        Sanction absence = sanction(ange, "5000", "Absence non justifiée à la réunion du 2026-11-28");
+        sanctions.add(absence);
+        reglements.add(ReglementSanction.builder().id(UUID.randomUUID()).sanction(absence)
+                .montant(new BigDecimal("2000")).dateReglement(LocalDate.of(2026, 11, 28)).build());
+
+        assertThat(scheduler.envoyerRappels(LocalDate.of(2026, 12, 23))).isEqualTo(2);
+
+        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notifier(eq(ange.getUser()), eq(Notification.Type.COTISATION_RAPPEL),
+                anyString(), anyString(), anyString(), corps.capture(),
+                eq(ordres.get(1).getId()), eq("ORDRE_BENEFICIAIRE"));
+        assertThat(corps.getValue())
+                .contains("pas de montant fixé")
+                .contains("Sanctions à payer : 3 000 FCFA")
+                .contains("Absence non justifiée à la réunion du 2026-11-28 : 3 000 FCFA");
+    }
+
+    @Test
+    void rappelDesSanctionsMemeQuandLaCotisationEstPayee() {
+        cotisations.add(cotisation(moi, 12, "50000", Cotisation.Statut.PAYEE));
+        sanctions.add(sanction(moi, "2000", null));
+
+        assertThat(scheduler.envoyerRappels(LocalDate.of(2026, 12, 23))).isEqualTo(1);
+
+        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notifier(eq(moi.getUser()), eq(Notification.Type.COTISATION_RAPPEL),
+                anyString(), anyString(), anyString(), corps.capture(), any(), any());
+        assertThat(corps.getValue())
+                .doesNotContain("Montant à cotiser")
+                .contains("Sanctions à payer : 2 000 FCFA");
+    }
+
+    @Test
+    void pasDeRappelPourUneSanctionEntierementReglee() {
+        cotisations.add(cotisation(moi, 12, "50000", Cotisation.Statut.PAYEE));
+        Sanction s = sanction(moi, "2000", null);
+        sanctions.add(s);
+        reglements.add(ReglementSanction.builder().id(UUID.randomUUID()).sanction(s)
+                .montant(new BigDecimal("2000")).dateReglement(LocalDate.of(2026, 12, 1)).build());
+
+        assertThat(scheduler.envoyerRappels(LocalDate.of(2026, 12, 23))).isZero();
+    }
+
+    private Sanction sanction(Membre m, String montant, String motif) {
+        return Sanction.builder().id(UUID.randomUUID()).membre(m).tontine(tontine)
+                .typeSanction(Sanction.TypeSanction.ABSENCE_REUNION).montant(new BigDecimal(montant))
+                .motif(motif).createdAt(OffsetDateTime.now()).build();
     }
 
     private Membre membre(String prenom, String nom) {

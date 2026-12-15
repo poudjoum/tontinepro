@@ -55,7 +55,8 @@
                 <th class="px-2 py-2 text-right font-semibold">Cotisation</th>
                 <th class="px-2 py-2 text-right font-semibold">Fond</th>
                 <th class="px-2 py-2 text-right font-semibold">Repas</th>
-                <th class="px-2 py-2 text-right font-semibold">Sanctions</th>
+                <th class="px-2 py-2 text-right font-semibold">Sanct. payées</th>
+                <th class="px-2 py-2 text-right font-semibold">Sanct. à payer</th>
                 <th class="px-2 py-2 text-right font-semibold">Cash</th>
                 <th class="px-2 py-2 text-right font-semibold">M. Money</th>
                 <th class="px-2 py-2 text-center font-semibold">✓</th>
@@ -68,6 +69,10 @@
                   <td class="px-2 py-2 text-right text-gray-700">{{ l.cotisation | number:'1.0-0' }}</td>
                   <td class="px-2 py-2 text-right text-blue-600">{{ l.fond | number:'1.0-0' }}</td>
                   <td class="px-2 py-2 text-right text-purple-600">{{ l.repas | number:'1.0-0' }}</td>
+                  <td class="px-2 py-2 text-right"
+                      [class]="l.sanctionsPayees > 0 ? 'text-green-700 font-semibold' : 'text-gray-400'">
+                    {{ l.sanctionsPayees > 0 ? (l.sanctionsPayees | number:'1.0-0') : '—' }}
+                  </td>
                   <td class="px-2 py-2 text-right"
                       [class]="l.sanctions > 0 ? 'text-red-600 font-semibold' : 'text-gray-400'">
                     {{ l.sanctions > 0 ? (l.sanctions | number:'1.0-0') : '—' }}
@@ -92,6 +97,7 @@
                 <td class="px-2 py-2 text-right font-bold">{{ r.totalCotisations | number:'1.0-0' }}</td>
                 <td class="px-2 py-2 text-right font-bold">{{ r.totalFond | number:'1.0-0' }}</td>
                 <td class="px-2 py-2 text-right font-bold">{{ r.totalRepas | number:'1.0-0' }}</td>
+                <td class="px-2 py-2 text-right font-bold">{{ r.totalSanctionsPayees | number:'1.0-0' }}</td>
                 <td class="px-2 py-2 text-right font-bold">{{ r.totalSanctions | number:'1.0-0' }}</td>
                 <td class="px-2 py-2 text-right font-bold">{{ r.totalCash | number:'1.0-0' }}</td>
                 <td class="px-2 py-2 text-right font-bold">{{ r.totalMobileMoney | number:'1.0-0' }}</td>
@@ -217,6 +223,69 @@
               }
             </tbody>
           </table>
+        </div>
+      }
+
+      <!-- Caisse du jour -->
+      @if (r.caisse; as c) {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 px-4 py-4 space-y-2 print-card">
+          <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">Caisse du jour</h2>
+
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-500">Fond de caisse global avant la séance</span>
+            <span class="font-medium text-gray-800 tabular-nums">{{ fcfa(c.fondAvant) }}</span>
+          </div>
+          <div class="flex justify-between text-sm border-t border-gray-100 pt-2">
+            <span class="text-gray-500">+ Fond collecté du jour</span>
+            <span class="font-medium text-green-700 tabular-nums">{{ fcfa(c.fondCollecte) }}</span>
+          </div>
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-500">+ Sanctions payées</span>
+            <span class="font-medium text-green-700 tabular-nums">{{ fcfa(c.sanctionsPayees) }}</span>
+          </div>
+          @if (c.contributionsAides > 0) {
+            <div class="flex justify-between text-sm">
+              <span class="text-gray-500">+ Contributions aux aides</span>
+              <span class="font-medium text-green-700 tabular-nums">{{ fcfa(c.contributionsAides) }}</span>
+            </div>
+          }
+          @if (c.remboursementsPrets > 0) {
+            <div class="flex justify-between text-sm">
+              <span class="text-gray-500">+ Remboursements de prêts</span>
+              <span class="font-medium text-green-700 tabular-nums">{{ fcfa(c.remboursementsPrets) }}</span>
+            </div>
+          }
+          <div class="flex justify-between text-sm font-semibold border-t border-gray-100 pt-2">
+            <span class="text-green-800">= Entrées de caisse du jour</span>
+            <span class="text-green-800 tabular-nums">{{ fcfa(c.totalEntrees) }}</span>
+          </div>
+          @if (c.aidesVersees > 0) {
+            <div class="flex justify-between text-sm">
+              <span class="text-gray-500">− Aides versées</span>
+              <span class="font-medium text-red-600 tabular-nums">- {{ fcfa(c.aidesVersees) }}</span>
+            </div>
+          }
+          @if (c.pretsDecaisses > 0) {
+            <div class="flex justify-between text-sm">
+              <span class="text-gray-500">− Prêts décaissés</span>
+              <span class="font-medium text-red-600 tabular-nums">- {{ fcfa(c.pretsDecaisses) }}</span>
+            </div>
+          }
+
+          <div class="flex justify-between items-center bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 mt-2">
+            <span class="text-sm font-semibold text-blue-800">Nouveau fond de caisse global</span>
+            <span class="text-xl font-black text-blue-800 tabular-nums">{{ fcfa(c.fondApres) }}</span>
+          </div>
+          @if (c.arrieresRestants > 0) {
+            <div class="flex justify-between text-xs text-gray-500 px-1">
+              <span>dont arriérés encore dus</span>
+              <span class="tabular-nums">{{ fcfa(c.arrieresRestants) }}</span>
+            </div>
+            <div class="flex justify-between text-sm font-semibold px-1">
+              <span class="text-gray-700">Net en caisse</span>
+              <span class="text-gray-800 tabular-nums">{{ fcfa(c.netEnCaisse) }}</span>
+            </div>
+          }
         </div>
       }
 

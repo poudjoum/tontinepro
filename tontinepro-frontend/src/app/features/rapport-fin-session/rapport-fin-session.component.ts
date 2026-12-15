@@ -2,7 +2,7 @@ import { Component, OnInit, signal, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { SessionService } from '../../core/services/session.service';
-import { RapportFinSessionResponse } from '../../core/models/session.model';
+import { CaisseSeance, JournalCaisse, RapportFinSessionResponse } from '../../core/models/session.model';
 
 @Component({
   selector: 'app-rapport-fin-session',
@@ -38,6 +38,19 @@ export class RapportFinSessionComponent implements OnInit {
   formatDate(d: string | null | undefined): string {
     if (!d) return '—';
     return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+  }
+
+  formatDateCourte(d: string): string {
+    return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+
+  /** Séances du journal, plus les mouvements d'après la dernière séance s'il y en a. */
+  lignesCaisse(c: JournalCaisse): CaisseSeance[] {
+    return c.depuisDerniereSeance ? [...c.seances, c.depuisDerniereSeance] : c.seances;
+  }
+
+  totalFiches(r: RapportFinSessionResponse, champ: 'sanctionsPayees' | 'sanctionsRestantes'): number {
+    return r.fiches.reduce((s, f) => s + (f[champ] ?? 0), 0);
   }
 
   imprimer(): void { window.print(); }

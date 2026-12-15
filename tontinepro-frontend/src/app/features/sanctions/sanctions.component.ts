@@ -28,7 +28,7 @@ export class SanctionsComponent implements OnInit {
   nonReglees   = computed(() => this.sanctions().filter(s => !s.payee));
   reglees      = computed(() => this.sanctions().filter(s => s.payee));
   totalDu      = computed(() =>
-    this.nonReglees().reduce((s, x) => s + x.montant, 0));
+    this.nonReglees().reduce((s, x) => s + (x.resteAPayer ?? x.montant), 0));
 
   ngOnInit(): void {
     this.ctx.init();

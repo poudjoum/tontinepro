@@ -63,6 +63,8 @@ class SimulationTirageServiceTest {
                 membreRepository,
                 null,  // cotisationRepository
                 null,  // sanctionRepository
+                null,  // reglementSanctionRepository
+                null,  // caisseService
                 periodiciteService,
                 null,  // notificationService
                 null,  // rapportEmailService
