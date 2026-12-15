@@ -73,11 +73,10 @@ export class AbsencesComponent implements OnInit {
     this.loading.set(true);
     this.mbrSvc.getAll(this.tontineId, 'ACTIF').subscribe(m => {
       this.membres.set(m);
-      // Par défaut : tous présents
-      this.presentsSet = new Set(m.map(x => x.id));
+      this.initialiserPresences();
     });
     this.absSvc.lister(this.tontineId).subscribe({
-      next: a => { this.absences.set(a); this.loading.set(false); },
+      next: a => { this.absences.set(a); this.initialiserPresences(); this.loading.set(false); },
       error: () => this.loading.set(false),
     });
     this.sanctSvc.lister(this.tontineId).subscribe({
@@ -146,7 +145,34 @@ export class AbsencesComponent implements OnInit {
 
   // ── Appel de présence groupé ──────────────────────────────────────────
 
+  /** Membres dont l'absence est déjà enregistrée pour la réunion de l'appel. */
+  absentsEnregistres(): Set<string> {
+    return new Set(this.absences().filter(a => a.dateReunion === this.appelDate).map(a => a.membreId));
+  }
+
+  dejaAbsent(membreId: string): boolean {
+    return this.absentsEnregistres().has(membreId);
+  }
+
+  /**
+   * Présences de la réunion choisie : les absences déjà enregistrées pour cette date
+   * restent absentes, les autres membres sont présents par défaut.
+   */
+  initialiserPresences(): void {
+    const absents = this.absentsEnregistres();
+    this.presentsSet = new Set(this.membres().filter(m => !absents.has(m.id)).map(m => m.id));
+  }
+
+  changerDate(date: string): void {
+    this.appelDate = date;
+    this.appelResult.set(null);
+    this.reglementOuvert.set(null);
+    this.initialiserPresences();
+  }
+
   togglePresent(membreId: string): void {
+    // Une absence enregistrée ne s'annule pas depuis l'appel
+    if (this.dejaAbsent(membreId)) return;
     if (this.presentsSet.has(membreId)) {
       this.presentsSet.delete(membreId);
     } else {
@@ -159,7 +185,7 @@ export class AbsencesComponent implements OnInit {
   }
 
   tousPresents(): void {
-    this.presentsSet = new Set(this.membres().map(m => m.id));
+    this.initialiserPresences();
   }
 
   tousAbsents(): void {

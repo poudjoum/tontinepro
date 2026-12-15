@@ -2,6 +2,7 @@ import { Component, OnInit, signal, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { SessionService } from '../../core/services/session.service';
+import { AuthService } from '../../core/services/auth.service';
 import { RapportTourResponse } from '../../core/models/session.model';
 
 @Component({
@@ -12,6 +13,14 @@ import { RapportTourResponse } from '../../core/models/session.model';
 export class RapportTourComponent implements OnInit {
   private route      = inject(ActivatedRoute);
   private sessionSvc = inject(SessionService);
+  private auth       = inject(AuthService);
+
+  /** Secrétaire / Président : renvoi du rapport par email. */
+  peutRenvoyer  = this.auth.isGestionnaire;
+  confirmerEnvoi = signal(false);
+  envoi         = signal(false);
+  envoiMessage  = signal('');
+  envoiErreur   = signal('');
 
   rapport  = signal<RapportTourResponse | null>(null);
   loading  = signal(true);
@@ -47,4 +56,24 @@ export class RapportTourComponent implements OnInit {
   }
 
   imprimer(): void { window.print(); }
+
+  renvoyer(): void {
+    const r = this.rapport();
+    const ordreBeneficiaireId = this.route.snapshot.paramMap.get('ordreBeneficiaireId');
+    if (!r || !ordreBeneficiaireId) return;
+    this.envoi.set(true);
+    this.envoiMessage.set('');
+    this.envoiErreur.set('');
+    this.sessionSvc.renvoyerRapportTour(r.sessionId, ordreBeneficiaireId).subscribe({
+      next: res => {
+        this.envoiMessage.set(`Rapport mis à jour envoyé à ${res.destinataires} membre(s).`);
+        this.confirmerEnvoi.set(false);
+        this.envoi.set(false);
+      },
+      error: e => {
+        this.envoiErreur.set(e.error?.detail ?? e.error?.message ?? "Erreur lors de l'envoi");
+        this.envoi.set(false);
+      },
+    });
+  }
 }

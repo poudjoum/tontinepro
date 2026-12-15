@@ -50,8 +50,19 @@ public class RapportEmailService {
 
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    /** L'envoi d'emails est configuré (sinon les rapports ne partent pas). */
+    public boolean emailActif() {
+        return mailSender != null;
+    }
+
     @Async("notificationExecutor")
     public void envoyerRapportTour(UUID tontineId, RapportTourResponse rapport) {
+        envoyerRapportTour(tontineId, rapport, false);
+    }
+
+    /** {@code miseAJour} : renvoi d'un tour passé, signalé dans le sujet et le message. */
+    @Async("notificationExecutor")
+    public void envoyerRapportTour(UUID tontineId, RapportTourResponse rapport, boolean miseAJour) {
         if (mailSender == null) return;
         List<Membre> membres = membreRepository.findAllByTontineIdWithUser(tontineId);
         if (membres.isEmpty()) return;
@@ -68,10 +79,16 @@ public class RapportEmailService {
                 + "-" + MOIS_FR[rapport.mois()] + rapport.annee() + ".pdf";
 
         String titre = "Rapport de tour — " + rapport.tontineNom()
-                + " — " + MOIS_FR[rapport.mois()] + " " + rapport.annee();
+                + " — " + MOIS_FR[rapport.mois()] + " " + rapport.annee()
+                + (miseAJour ? " (mis à jour)" : "");
         String sujet = "[TontinePro] " + titre;
 
         String corps = buildCorps(rapport);
+        if (miseAJour) {
+            corps = corps.replace("Bonjour,\n\n",
+                    "Bonjour,\n\nCe rapport remplace celui envoyé précédemment pour ce tour : "
+                    + "il inclut désormais les sanctions payées et la caisse du jour.\n\n");
+        }
         String html = layout.html(titre, corps);
 
         for (Membre m : membres) {
